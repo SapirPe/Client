@@ -1,0 +1,142 @@
+﻿body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    margin: 0;
+    padding: 20px;
+    background-color: #f3f4f6;
+}
+h1 {
+    background-color:lightsteelblue;
+    text-align: center;
+    margin-bottom: 20px;
+    margin-top:40px;
+}
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: center;
+}
+form input {
+    width: 250px;
+    display: block;
+    margin: 6px auto;
+    padding: 8px;
+}
+
+form button {
+    width: 260px;
+    padding: 8px;
+    margin-top: 5px;
+}
+#btnLogOut { 
+    /*בגלל שבהוספת ארוחה זה לא מסתדר יפה עושה פה בנוסף דריסה ושמירה כמו שצריף*/ 
+    width:auto;
+    
+}
+
+#mealsContainer {
+    margin-top: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px; /* רווח בין הכרטיסים */
+}
+
+#helloUser {
+    z-index: 9999;
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    display: block;
+    background-color: lightslategray;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 6px;
+}
+#selectedIngs {
+    margin-top: 10px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.chip {
+    padding: 6px 10px;
+    border: 1px solid #ccc;
+    border-radius: 16px;
+    background: #fff;
+}
+
+.chipX {
+    margin-left: 6px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+
+.page-center {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+
+.center-box {
+    text-align: center;
+    max-width: 400px;
+    margin: 0 auto;
+}
+
+
+.meal-card {
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    padding: 10px;
+    width: 200px;
+    text-align: center;
+    background-color: #fafafa;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+    .meal-card img {
+        border-radius: 8px;
+    }
+
+.searchFilter {
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    display: flex;
+    align-items: center; 
+    gap: 10px;
+    margin-top:10px;
+}
+
+.btn {
+    padding: 6px 14px;
+    border-radius: 10px;
+    border: none;
+    background-color: aquamarine;
+    color: white;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+    .btn:hover {
+        opacity: 0.85;
+    }
+
+.btn-secondary {
+    background-color: #64748b; /* אפור-כחול */
+    padding: 6px 14px;
+    border-radius: 10px;
+    border: none;
+    color: white;
+    cursor: pointer;
+    font-weight: 500;
+}
+    .btn-secondary:hover {
+        opacity: 0.85;
+    }
+

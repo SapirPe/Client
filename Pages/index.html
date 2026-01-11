@@ -1,0 +1,319 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+    <script src="../Scripts/ajaxCalls.js"></script>
+    <link href="../CSS/StyleSheet.css" rel="stylesheet" />
+
+    <title>Meals Data Base</title>
+    <script type="module">
+        // changes the host according to what i choose:
+        import { API_BASE } from "../Scripts/config.js";
+
+        //variables
+        let allMeals = [];// global var for the meals
+
+
+        //functions
+
+
+        function loadMeals() {
+            let api = API_BASE + "api/Meals";
+            ajaxCall("GET", api, "", scbGetMeals, ecbGetMeals);
+        }
+
+        function scbGetMeals(meals) {
+            allMeals = meals;
+            renderMeals(allMeals);
+        }
+
+        function ecbGetMeals(err) {
+            console.log(err);
+        }
+
+
+        function addItem() {
+            let api = API_BASE + "api/Meals/AddToCart";
+
+            //מוודא שהתחברנו
+            let userId = localStorage.getItem("loggedInId");
+            if (!userId) {
+                window.location.href = "Login.html";
+                return;
+            }
+
+            // שמירת המזהה של הארוחה שנלחצה
+            let mealId = $(this).data("id");
+
+            // הגוף שנשלח לשרת חייב להתאים ל-AddToCartRequest:
+            // { userId: int, mealId: int }
+            let req = {
+                userId: parseInt(userId),
+                mealId: parseInt(mealId)
+            };
+
+            ajaxCall("POST", api, JSON.stringify(req), scbAdd, ecbAdd);
+        }
+        function scbAdd(res) {
+            console.log(res);
+        }
+
+        function ecbAdd(err) {
+            console.log(err);
+        }
+
+        function renderMeals(meals) {
+            $("#mealsContainer").empty();
+
+            for (let m of meals) {
+                let mealCard = `
+                                      <div class="meal-card">
+                                        <h3>${m.name}</h3>
+                                        <p>ID: ${m.id}</p>
+                                        <p>${m.category || ""} | ${m.area || ""}</p>
+                                        <img src="${m.image || ""}" width="150" />
+                                        <button class="addToCart" data-id="${m.id}">Add To Cart</button>
+                                      </div>`;
+                $("#mealsContainer").append(mealCard);
+            }
+        }
+
+        // עריכת הפרופיל:
+        function openEditModal() {
+            $("#editName").val(localStorage.getItem("loggedInName") || "");
+            $("#editEmail").val(localStorage.getItem("loggedInEmail") || "");
+            $("#editPassword").val("");
+
+            $("#editModal").css("display", "flex").addClass("show");
+        }
+
+        // החזרת הפופאפ למצב מוסתר
+        function closeEditModal() {
+            $("#editModal").removeClass("show").css("display", "none");
+        }
+        //קליק על הרקע יסגור את הפופאפ
+        $(document).on("click", "#editModal", function (e) {
+            if (e.target.id === "editModal") closeEditModal();
+        });
+
+        
+        // שמירת העדכונים
+        function saveProfile() {
+            let id = localStorage.getItem("loggedInId");
+            if (!id) { window.location.href = "Login.html"; return; } // וידוא שאנחנו מחוברים
+
+            let api = API_BASE + "api/Users/UpdateProfile";
+
+            let req = {
+                // הכנסת הערכים מדף העריכה - סיסמה יכולה להיות ריקה ואז תישאר לל"ש"
+                id: parseInt(id),
+                name: $("#editName").val(),
+                email: $("#editEmail").val(),
+                password: $("#editPassword").val() // אפשר ריק
+            };
+
+            ajaxCall("PUT", api, JSON.stringify(req), scbUpdateProfile, ecbUpdateProfile);
+        }
+
+        function scbUpdateProfile(updatedUser) {
+            // עדכון האחסון המקומי בפרטים החדשים
+            localStorage.setItem("loggedInName", updatedUser.name);
+            localStorage.setItem("loggedInEmail", updatedUser.email);
+
+            // רנדור התפריט מחדש עם השם המעודכן
+            $("#helloUser").html(`Hi, ${updatedUser.name}
+                                <button id="btnEditProfile">Edit Profile</button>
+                                <button id="btnLogOut">Log Out</button>`);
+
+            alert("Profile updated!");
+            closeEditModal(); // סגירת הפופאפ
+        }
+
+        function ecbUpdateProfile(err) {
+            console.log(err);
+            alert("Update failed (maybe email already exists).");
+        }
+
+
+        function logOut() {
+            localStorage.removeItem("loggedInId");
+            localStorage.removeItem("loggedInName");
+            localStorage.removeItem("loggedInEmail");
+
+            window.location.href = "Login.html"
+        }
+
+        // filter by ingredient:
+        let selectedIngredients = [];
+
+        function loadIngredients() {
+            let api = API_BASE + "api/Meals/GetAllIngredients";
+            ajaxCall("GET", api, "", scbIngredients, ecbIngredients);
+        }
+
+        function scbIngredients(list) {
+            $("#ingredientsDL").empty();
+            for (let ing of list) {
+                $("#ingredientsDL").append(`<option value="${ing}"></option>`);
+            }
+        }
+
+        function ecbIngredients(err) { console.log(err); }
+
+        function addIngredient() {
+            let v = ($("#ingredientInput").val() || "").trim();
+            if (!v) return;
+
+            // למנוע כפילויות (case-insensitive)
+            let exists = selectedIngredients.some(x => x.toLowerCase() === v.toLowerCase());
+            if (!exists) selectedIngredients.push(v);
+
+            $("#ingredientInput").val("");
+            renderSelectedIngredients();
+        }
+
+        function renderSelectedIngredients() {
+            $("#selectedIngs").empty();
+            for (let ing of selectedIngredients) {
+                $("#selectedIngs").append(`
+                              <span class="chip">
+                                ${ing} <button type="button" class="chipX" data-ing="${ing}">x</button>
+                              </span>
+                `);
+            }
+        }
+
+        function removeIngredient() {
+            let ing = $(this).data("ing");
+            selectedIngredients = selectedIngredients.filter(x => x !== ing);
+            renderSelectedIngredients();
+        }
+
+        function clearIngredients() {
+            selectedIngredients = [];
+            renderSelectedIngredients();
+        }
+
+        function searchByIngredients() {
+            if (selectedIngredients.length === 0) {
+                alert("Choose at least one ingredient");
+                return;
+            }
+
+            // להפוך את הרשימה ל-CSV ולוודא שזה בטוח ל-URL
+            let csv = selectedIngredients.map(x => x.trim()).filter(x => x).join(",");
+            let api = API_BASE + "api/Meals/GetByIngredients?ingredients=" + encodeURIComponent(csv);
+
+            ajaxCall("GET", api, "", scbSearchIng, ecbSearchIng);
+        }
+
+
+        function scbSearchIng(meals) {
+            // כאן תשתמשי באותה renderMeals שכבר קיימת אצלך
+            allMeals = meals;
+            renderMeals(allMeals);
+        }
+
+        function ecbSearchIng(err) { console.log(err); }
+
+
+        //event listenins:
+        $(document).ready(function () {// when the page load:
+            // FORCE modal hidden on load (גם אם יש CSS/override מוזר)
+            $("#editModal").removeClass("show").hide();
+
+            // ואם את רוצה גם לוודא שזה תמיד נראה כמו פופאפ גם כשה-CSS עושה בעיות:
+            $("#editModal").css({
+                position: "fixed",
+                inset: "0",
+                background: "rgba(0,0,0,0.45)",
+                zIndex: 99999,
+                alignItems: "center",
+                justifyContent: "center"
+            });
+
+            $(".modalBox").css({
+                background: "#fff",
+                width: "min(520px, 92vw)",
+                padding: "18px",
+                borderRadius: "12px",
+                boxShadow: "0 10px 30px rgba(0,0,0,0.25)"
+            });
+
+            //טיפול בהוספת השם משתמש לאחר התחברות
+            let name = localStorage.getItem("loggedInName");
+            if (name) //אם לא ריק
+            {
+                $("#helloUser").html(`Hi, ${name} <button id="btnEditProfile">Edit Profile</button>
+                                                          <button id="btnLogOut">Log Out</button> `);
+            }
+            $("#loadBtn").click(loadMeals)
+            $(document).on("click", ".addToCart", addItem)//when pressing the add to cart btn
+            $(document).on("click", "#btnLogOut", logOut)
+
+            // כפתורים של עריכת הפרופיל
+            $(document).on("click", "#btnEditProfile", openEditModal);
+            $(document).on("click", "#btnCloseModal", closeEditModal);
+            $(document).on("click", "#btnSaveProfile", saveProfile);
+
+            //filter by ingredient:
+            loadIngredients();
+            $("#btnAddIng").click(addIngredient);
+            $("#btnSearchIng").click(searchByIngredients);
+            $("#btnClearIng").click(clearIngredients);
+            $(document).on("click", ".chipX", removeIngredient);
+
+
+        })
+
+
+    </script>
+
+</head>
+<body>
+    <div id="helloUser">
+        Hi,please LogIn
+
+    </div>
+    <h1>Welcome to the Meals Data Base</h1>
+
+    <div id="bodyDiv">
+        <button onclick="window.location.href='MyMeals.html'">My Cart</button>
+        <button id="loadBtn"> Load Meals</button>
+    </div>
+    <div class="searchIngredients">
+        <input id="ingredientInput" list="ingredientsDL" placeholder="Search with ingredients..." />
+        <datalist id="ingredientsDL"></datalist>
+
+        <button id="btnAddIng" type="button">Add</button>
+        <button id="btnSearchIng" type="button">Search</button>
+        <button id="btnClearIng" type="button">Clear</button>
+
+        <div id="selectedIngs"></div>
+    </div>
+
+    <div id="mealsContainer">
+
+    </div>
+    <!-- תשתית של החלון עריכה, בהתחלה עד שלא לוחצים על העריכה זה מוסתר -->
+    <div id="editModal" class="modalBack">
+        <div class="modalBox">
+            <h2>Edit My Profile</h2>
+
+            <input id="editName" type="text" placeholder="Username" />
+            <input id="editEmail" type="text" placeholder="Email" />
+            <input id="editPassword" type="password" placeholder="New Password (optional)" />
+
+            <div style="margin-top:10px;">
+                <button id="btnSaveProfile" type="button">Save</button>
+                <button id="btnCloseModal" type="button">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+
+</body>
+</html>
+
+

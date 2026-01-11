@@ -1,0 +1,241 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title> My Meals</title>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="../Scripts/ajaxCalls.js"></script>
+    <link href="../CSS/StyleSheet.css" rel="stylesheet" />
+
+    <script type="module">
+        // changes the host according to what i choose:
+        import { API_BASE } from "../Scripts/config.js";
+
+        let myMeals = []; // משתנה שישמור את הארוחות בעגלה שלי לטובת הסינונים בהמשך
+
+
+        function logOut() {
+            localStorage.removeItem("loggedInId");
+            localStorage.removeItem("loggedInName");
+            localStorage.removeItem("loggedInEmail");
+            window.location.href = "Login.html";
+        }
+
+
+        function loadMyMeals() {
+            let userId = localStorage.getItem("loggedInId");
+            if (!userId) {
+                window.location.href = "Login.html";
+                return;
+            }
+            // by a specefic userId
+            let api = API_BASE + `api/Meals/MyMeals?userId=${userId}`;
+            ajaxCall("GET", api, "", scbGet, ecbGet);
+        }
+
+        function scbGet(myMealList) {
+            // נשמור את מה שקיבלנו במשתנה הגלובאלי שלנו(הוספה בעצם לרשימת ארוחות שלי)
+            myMeals = myMealList;
+            renderMyMeals(myMeals);
+        }
+
+
+        function ecbGet(err) {
+            console.log(err);
+        }
+
+        function renderMyMeals(meals) {
+            $("#mealsContainer").empty();//empty div
+
+            for (let m of meals) { //the render part - build the format for the cards
+                let mealCard =
+                    `<div class="meal-card">
+                                            <h3>${m.name}</h3>
+                                            <p>ID: ${m.id}</p>
+                                            <p>${m.category} | ${m.area}</p>
+                                            <img src="${m.image}" width="150" />
+                                            <button class="deleteBtn" data-id="${m.id}">Delete</button>
+                                            </div>`;
+                $("#mealsContainer").append(mealCard); // add the card to the page
+            }
+        }
+
+        // delete a meal from *my* list only
+        function deleteItem() {
+            let mealId = $(this).data("id");
+            let userId = localStorage.getItem("loggedInId");
+            if (!userId) { window.location.href = "Login.html"; return; }
+
+            let api = API_BASE + `api/Meals/RemoveFromCart?userId=${userId}&mealId=${mealId}`;
+            ajaxCall("DELETE", api, "", scbDelete, ecbDelete);
+        }
+
+        function scbDelete() {
+            loadMyMeals();
+        }
+
+        function ecbDelete(err) {
+            console.log(err);
+        }
+
+        function filterMeals() {
+            let txt = $("#nameFilter").val().trim().toLowerCase();
+
+            if (txt === "") {
+                renderMyMeals(myMeals);
+                return;
+            }
+
+            let filtered = myMeals.filter(m => (m.name || "").toLowerCase().includes(txt));
+            renderMyMeals(filtered);
+
+            if (filtered.length === 0) {
+                $("#mealsContainer").html("<p>No meals found.</p>");
+            }
+        }
+
+        function scbFilter(filteredMeals) {
+            renderMyMeals(filteredMeals);
+            if (filteredMeals.length === 0) {
+                $("#mealsContainer").html("<p>No meals found.</p>");
+            }
+        }
+
+        function ecbFilter(err) {
+            console.log(err);
+        }
+        
+        // עריכת הפרופיל:
+        function openEditModal() {
+            $("#editName").val(localStorage.getItem("loggedInName") || "");
+            $("#editEmail").val(localStorage.getItem("loggedInEmail") || "");
+            $("#editPassword").val("");
+
+            $("#editModal").css("display", "flex").addClass("show");
+        }
+
+        // החזרת הפופאפ למצב מוסתר
+        function closeEditModal() {
+            $("#editModal").removeClass("show").css("display", "none");
+        }
+        //קליק על הרקע יסגור את הפופאפ
+        $(document).on("click", "#editModal", function (e) {
+            if (e.target.id === "editModal") closeEditModal();
+        });
+
+
+        function saveProfile() {
+            let id = localStorage.getItem("loggedInId");
+            if (!id) { window.location.href = "Login.html"; return; }
+
+            let api = API_BASE + "api/Users/UpdateProfile";
+
+            let req = {
+                id: parseInt(id),
+                name: $("#editName").val(),
+                email: $("#editEmail").val(),
+                password: $("#editPassword").val()
+            };
+
+            ajaxCall("PUT", api, JSON.stringify(req), scbUpdateProfile, ecbUpdateProfile);
+        }
+
+        function scbUpdateProfile(updatedUser) {
+            localStorage.setItem("loggedInName", updatedUser.name);
+            localStorage.setItem("loggedInEmail", updatedUser.email);
+
+            $("#helloUser").html(`Hi, ${updatedUser.name} <button id="btnEditProfile">Edit Profile</button>
+                                                            <button id="btnLogOut">Log Out</button>`);
+
+            alert("Profile updated!");
+            closeEditModal();
+        }
+
+        function ecbUpdateProfile(err) {
+            console.log(err);
+            alert("Update failed");
+        }
+
+        $(document).ready(function () {
+            // FORCE modal hidden on load (גם אם יש CSS/override מוזר)
+            $("#editModal").removeClass("show").hide();
+
+            // ואם את רוצה גם לוודא שזה תמיד נראה כמו פופאפ גם כשה-CSS עושה בעיות:
+            $("#editModal").css({
+                position: "fixed",
+                inset: "0",
+                background: "rgba(0,0,0,0.45)",
+                zIndex: 99999,
+                alignItems: "center",
+                justifyContent: "center"
+            });
+
+            $(".modalBox").css({
+                background: "#fff",
+                width: "min(520px, 92vw)",
+                padding: "18px",
+                borderRadius: "12px",
+                boxShadow: "0 10px 30px rgba(0,0,0,0.25)"
+            });
+
+
+            // בדיקת התחברות:
+            let name = localStorage.getItem("loggedInName");
+            if (!name) {
+                window.location.href = "Login.html";
+                return;
+            }
+
+            //טיפול בהוספת השם משתמש+אפשרות לעדכון פרופיל לאחר התחברות
+            $("#helloUser").html(`Hi, ${name}<button id="btnEditProfile">Edit Profile</button>
+                                            <button id="btnLogOut">Log Out</button>`);
+
+
+            // עריכת הפרופיל:
+            $(document).on("click", "#btnEditProfile", openEditModal);
+            $(document).on("click", "#btnCloseModal", closeEditModal);
+            $(document).on("click", "#btnSaveProfile", saveProfile);
+
+            loadMyMeals();
+            $(document).on("click", ".deleteBtn", deleteItem);
+            $("#nameFilter").on("input", filterMeals);
+            $(document).on("click", "#btnLogOut", logOut)
+
+
+        });
+
+
+    </script>
+</head>
+
+<body>
+    <div id="helloUser"></div>
+    <h1>My Meals Cart</h1>
+    <button onclick="window.location.href='index.html'">Back To Meals List</button>
+    <button onclick="window.location.href='AddMeal.html'"> Add My Own Meal</button>
+    <div class="searchFilter">
+        <p> Search by name:</p>
+        <input type="text" id="nameFilter" placeholder="Search meal..." />
+    </div>
+    <!-- תשתית של החלון עריכה, בהתחלה עד שלא לוחצים על העריכה זה מוסתר -->
+    <div id="editModal" class="modalBack">
+        <div class="modalBox">
+            <h2>Edit My Profile</h2>
+
+            <input id="editName" type="text" placeholder="Username" />
+            <input id="editEmail" type="text" placeholder="Email" />
+            <input id="editPassword" type="password" placeholder="New Password (optional)" />
+
+            <div style="margin-top:10px;">
+                <button id="btnSaveProfile" type="button">Save</button>
+                <button id="btnCloseModal" type="button">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="mealsContainer">
+
+    </div>
+</body>
+</html>

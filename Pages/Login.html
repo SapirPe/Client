@@ -1,0 +1,77 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Log In</title>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="../Scripts/ajaxCalls.js"></script>
+    <link href="../CSS/StyleSheet.css" rel="stylesheet" />
+    <script type="module">
+        // changes the host according to what i choose:
+        import { API_BASE } from "../Scripts/config.js";
+
+        function logInValidation() {
+            let api = API_BASE + `api/Users/Login`;
+
+            let password = $("#password").val();
+            let email = $("#email").val();
+
+            //REGEX:
+            let regexPassword = /^(?=.*[0-9])(?=.*[A-Z]).{8,}$/;
+            let regexEmail = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+
+            if (regexPassword.test(password) && regexEmail.test(email)) {
+                let user = {
+                    id: 0,
+                    name: "",
+                    email: email,
+                    password: password,
+                    active: true
+                };
+                ajaxCall("POST", api, JSON.stringify(user), scbLogin, ecbLogin);
+                return false; //שהדפדפן לא יעשה כלום - לא לשלוח טופס, לא לרענן.
+            }
+            else {
+                alert("email must be like: '___@.__' and password must have 8 or more characters," +
+                    "at least one number and at least one uppercase letter")
+                return false;
+            }
+        }
+
+        function scbLogin(res) {
+            console.log("login response:", res);
+            if (!res) {
+                alert("wrong email or password");
+                return;
+            }
+            localStorage.setItem("loggedInId", res.id);
+            localStorage.setItem("loggedInName", res.name);
+            localStorage.setItem("loggedInEmail", res.email);
+            window.location.href = "index.html";
+        }
+
+        function ecbLogin(err) {
+            console.log("login error:", err);
+            alert("Login failed. Please try again.");
+        }
+
+
+        $(document).ready(function () {
+            $("#btnLogin").click(logInValidation);
+            $("#btnGoRegister").click(function () { window.location.href = "Register.html" })
+        });
+    </script>
+</head>
+<body class="page-center">
+    <form class="center-box">
+        <h1>Login</h1>
+        <p>please enter your info:</p>
+
+        <input id="email" type="email" placeholder="email" />
+        <input id="password" type="password" placeholder="password" />
+
+        <button type="button" id="btnLogin" class="btn">Login</button>
+        <button type="button" id="btnGoRegister" class="btn btn-secondary">Register</button>
+    </form>
+</body>
+</html>

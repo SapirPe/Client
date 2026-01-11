@@ -1,0 +1,223 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Add New Meal</title>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="../Scripts/ajaxCalls.js"></script>
+    <link href="../CSS/StyleSheet.css" rel="stylesheet" />
+    <script type="module">
+        // changes the host according to what i choose:
+        import { API_BASE } from "../Scripts/config.js";
+
+        function addMealValidation() {
+            let userId = localStorage.getItem("loggedInId");
+            if (!userId) { window.location.href = "Login.html"; return false; }
+            let api = API_BASE + `api/Meals/AddMyMeal?userId=${userId}`;
+
+            // meal info:
+            let name = $("#name").val();
+            let category = $("#category").val();
+            let area = $("#area").val();
+            let instructions = $("#instructions").val();
+            let image = $("#image").val();
+            let video = $("#video").val();
+            let source = $("#source").val();
+            let ingredients = $("#ingredients").val();
+
+            //REGEX:
+            let regexInstructions = /^.{10,2000}$/;
+            // מרכיב אחד לפחות, וכל מרכיב מכיל לפחות תו אחד שהוא לא רווח/פסיק
+            let regexIngredients = /^\s*[^,\s][^,]*(\s*,\s*[^,\s][^,]*)*\s*$/;
+
+
+            if (!name.trim()) {
+                alert("Name can not be empty");
+                return false;
+            }
+
+            if (!category.trim()) {
+                alert("Category can not be empty");
+                return false;
+            }
+            if (!regexInstructions.test(instructions)) {
+                alert("Instructions length must be between 10 to 2000 chars");
+                return false;
+            }
+            if (!regexIngredients.test(ingredients)) {
+                alert("Enter at least 1 ingredient separated by commas. Example: sugar, milk");
+                return false;
+            }
+
+            let meal = {
+                id: 0,
+                name: name,
+                category: category,
+                area: area,
+                instructions: instructions,
+                image: image,
+                video: video,
+                source: source,
+                // מפצל מרכיבים לפי פסיק, לא מכניס ערך ריק
+                ingredientsList: ingredients.split(",").map(i => i.trim()).filter(i => i.length > 0)
+            };
+
+            ajaxCall("POST", api, JSON.stringify(meal), scbAddMeal, ecbAddMeal);
+            return false; //שהדפדפן לא יעשה כלום - לא לשלוח טופס, לא לרענן.
+
+        }
+
+
+        function scbAddMeal(res) {
+            console.log("add meal response:", res);
+            alert("Add meal succeeded.");
+        }
+
+
+        function ecbAddMeal(err) {
+            console.log("Add meal error:", err);
+            alert("Add meal failed. Please try again.");
+        }
+        function logOut() {
+            localStorage.removeItem("loggedInId");
+            localStorage.removeItem("loggedInName");
+            localStorage.removeItem("loggedInEmail");
+            window.location.href = "Login.html";
+        }
+        // עריכת הפרופיל:
+        function openEditModal() {
+            $("#editName").val(localStorage.getItem("loggedInName") || "");
+            $("#editEmail").val(localStorage.getItem("loggedInEmail") || "");
+            $("#editPassword").val("");
+
+            $("#editModal").css("display", "flex").addClass("show");
+        }
+
+        // החזרת הפופאפ למצב מוסתר
+        function closeEditModal() {
+            $("#editModal").removeClass("show").css("display", "none");
+        }
+        //קליק על הרקע יסגור את הפופאפ
+        $(document).on("click", "#editModal", function (e) {
+            if (e.target.id === "editModal") closeEditModal();
+        });
+
+
+        function saveProfile() {
+            let id = localStorage.getItem("loggedInId");
+            if (!id) { window.location.href = "Login.html"; return; }
+
+            let api = API_BASE + "api/Users/UpdateProfile";
+
+            let req = {
+                id: parseInt(id),
+                name: $("#editName").val(),
+                email: $("#editEmail").val(),
+                password: $("#editPassword").val()
+            };
+
+            ajaxCall("PUT", api, JSON.stringify(req), scbUpdateProfile, ecbUpdateProfile);
+        }
+
+        function scbUpdateProfile(updatedUser) {
+            localStorage.setItem("loggedInName", updatedUser.name);
+            localStorage.setItem("loggedInEmail", updatedUser.email);
+
+            $("#helloUser").html(`Hi, ${updatedUser.name} <button id="btnEditProfile">Edit Profile</button>
+                                                            <button id="btnLogOut">Log Out</button>`);
+
+            alert("Profile updated!");
+            closeEditModal();
+        }
+
+        function ecbUpdateProfile(err) {
+            console.log(err);
+            alert("Update failed");
+        }
+
+
+        $(document).ready(function () {
+            // FORCE modal hidden on load (גם אם יש CSS/override מוזר)
+            $("#editModal").removeClass("show").hide();
+
+            // ואם את רוצה גם לוודא שזה תמיד נראה כמו פופאפ גם כשה-CSS עושה בעיות:
+            $("#editModal").css({
+                position: "fixed",
+                inset: "0",
+                background: "rgba(0,0,0,0.45)",
+                zIndex: 99999,
+                alignItems: "center",
+                justifyContent: "center"
+            });
+
+            $(".modalBox").css({
+                background: "#fff",
+                width: "min(520px, 92vw)",
+                padding: "18px",
+                borderRadius: "12px",
+                boxShadow: "0 10px 30px rgba(0,0,0,0.25)"
+            });
+
+            // בדיקת התחברות:
+            let name = localStorage.getItem("loggedInName");
+            if (!name) {
+                window.location.href = "Login.html";
+                return;
+            }
+            // עדכון שם  משתמש+ אופציה לערכית פרופיל:
+            $("#helloUser").html(`Hi, ${name} <button id="btnEditProfile">Edit Profile</button>
+                                                    <button id="btnLogOut">Log Out</button>`);
+
+            $("#btnAddMeal").click(addMealValidation);
+            $(document).on("click", "#btnLogOut", logOut)
+
+            // עריכת הפרופיל:
+            $(document).on("click", "#btnEditProfile", openEditModal);
+            $(document).on("click", "#btnCloseModal", closeEditModal);
+            $(document).on("click", "#btnSaveProfile", saveProfile);
+
+
+
+        });
+    </script>
+</head>
+<body class="page-center">
+    <div id="helloUser"></div>
+    <form class="center-box">
+
+        <h1>Add Your Meal</h1>
+        <input id="name" type="text" placeholder="Name" required />
+        <input id="category" type="text" placeholder="Category" required />
+        <input id="area" type="text" placeholder="Area" />
+        <input id="instructions" type="text" placeholder="Instructions" required />
+        <input id="image" type="text" placeholder="Image" required />
+        <input id="video" type="text" placeholder="Video" />
+        <input id="source" type="text" placeholder="Source" />
+        <input id="ingredients" type="text" placeholder="Ingredients" required />
+
+        <button type="button" id="btnAddMeal">Add Meal</button>
+        <button type="button"
+                onclick="window.location.href='index.html'">
+            Back To Meals List
+        </button>
+    </form>
+    <!-- תשתית של החלון עריכה, בהתחלה עד שלא לוחצים על העריכה זה מוסתר -->
+    <div id="editModal" class="modalBack">
+        <div class="modalBox">
+            <h2>Edit My Profile</h2>
+
+            <input id="editName" type="text" placeholder="Username" />
+            <input id="editEmail" type="text" placeholder="Email" />
+            <input id="editPassword" type="password" placeholder="New Password (optional)" />
+
+            <div style="margin-top:10px;">
+                <button id="btnSaveProfile" type="button">Save</button>
+                <button id="btnCloseModal" type="button">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+
+</body>
+
+</html>

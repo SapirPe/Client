@@ -1,0 +1,94 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>first load</title>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="../Scripts/ajaxCalls.js"></script>
+
+    <link href="../CSS/StyleSheet.css" rel="stylesheet" />
+    <script type="module">
+        // changes the host according to what i choose:
+        import { API_BASE } from "../Scripts/config.js";
+
+        $(document).ready(function () {
+
+
+            //  JSON יושב בלקוח (tar2):
+            const JSON_URL = "../Scripts/meals_250_MealsDB.json";
+
+            //  ה-API יושב בשרת (tar1):
+            const API_URL = API_BASE + "api/Meals/UploadInitial";
+
+            function mapMeal(m) {
+                // בדאטה הזה ingredients מגיע כבר כמערך
+                const ingredients = (m.ingredients || [])
+                    .map(x => (x || "").trim())
+                    .filter(x => x); // מסנן ריקים
+
+                return {
+                    id: 0,
+                    name: (m.strMeal || "").trim(),
+                    category: (m.strCategory || "").trim(),
+                    area: (m.strArea || "").trim(),
+                    instructions: (m.strInstructions || "").trim(),
+                    image: (m.strMealThumb || "").trim(),
+                    video: (m.strYoutube || "").trim(),
+                    source: (m.strSource || "").trim(),
+                    ingredientsList: ingredients
+                };
+            }
+
+
+            async function loadToData() {
+                $("#msg").text("Loading...");
+
+                // חסימת קליקים כפולים כדי שלא נכניס כפול
+                $("#btn").prop("disabled", true);
+
+                try {
+                    // לקרוא את ה-JSON מהלקוח
+                    const r1 = await fetch(JSON_URL);
+                    if (!r1.ok) throw new Error("JSON not found (check path): " + r1.status);
+                    const data = await r1.json();
+
+                    const meals = (data.meals || []).map(mapMeal);
+                    // בדיקה לפני שליחה לשרת שאם תהיה מנה בלי מרכיבים לא לשלוח שגיאת 500
+                    const bad = meals.find(x => !x.ingredientsList || x.ingredientsList.length === 0);
+                    if (bad) {
+                        throw new Error("Found meal without ingredients after mapping: " + (bad.name || "unknown"));
+                    }
+
+
+                    // לשלוח לשרת
+                    const r2 = await fetch(API_URL, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(meals)
+                    });
+
+                    const text = await r2.text(); //טיפול בשגיאות
+                    if (!r2.ok) throw new Error("API error: " + r2.status + " | " + text);
+
+                    $("#msg").text("Done ✅ " + text);
+                    console.log(text);
+                } catch (e) {
+                    $("#msg").text("Failed ❌ " + e.message);
+                    console.error(e);
+                } finally {
+                    $("#btn").prop("disabled", false);
+                }
+            }
+
+            $("#btn").click(loadToData);
+
+        });
+    </script>
+</head>
+<body>
+    <div>
+        <button id="btn">load meals to data base</button>
+        <div id="msg"></div>
+    </div>
+</body>
+</html>
